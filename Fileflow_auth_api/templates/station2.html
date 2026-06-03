@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta charset="UTF-8">
+
+<title>FileFlow - Station 2</title>
+
+<meta
+name="viewport"
+content="width=device-width, initial-scale=1">
+
+<link
+href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+rel="stylesheet">
+
+<style>
+
+body{
+    background:#f4f6f9;
+}
+
+.card{
+    border:none;
+    box-shadow:0 2px 10px rgba(0,0,0,0.1);
+}
+
+#dashboardSection{
+    display:none;
+}
+
+#editorModal{
+
+    display:none;
+
+    position:fixed;
+
+    top:0;
+    left:0;
+
+    width:100%;
+    height:100%;
+
+    background:rgba(0,0,0,0.5);
+
+    z-index:9999;
+}
+
+.modal-box{
+
+    background:white;
+
+    width:90%;
+
+    margin:30px auto;
+
+    padding:20px;
+
+    border-radius:10px;
+
+    max-height:85%;
+
+    overflow:auto;
+}
+
+#csvTable input{
+
+    width:100%;
+}
+
+.table-container{
+    overflow-x:auto;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container py-4">
+
+<div
+id="authSection"
+class="card p-4">
+
+<h2>
+FileFlow Station 2
+</h2>
+
+<hr>
+
+<div class="row">
+
+<div class="col-md-12">
+
+<h4>
+Login
+</h4>
+
+<input
+class="form-control mb-2"
+id="loginUsername"
+placeholder="Username">
+
+<input
+class="form-control mb-2"
+type="password"
+id="loginPassword"
+placeholder="Password">
+
+<button
+class="btn btn-success"
+onclick="loginUser()">
+
+Login
+
+</button>
+
+</div>
+
+</div>
+
+<div
+id="messageBox"
+class="mt-3 text-danger fw-bold">
+
+</div>
+
+</div>
+
+
+
+<div id="dashboardSection">
+
+<div class="card p-3 mb-3">
+
+<div class="d-flex justify-content-between">
+
+<div>
+
+<h2>
+Station 2 Dashboard
+</h2>
+
+<b>User:</b>
+
+<span id="loggedUser"></span>
+
+</div>
+
+<div>
+
+<button
+class="btn btn-danger"
+onclick="logout()">
+
+Logout
+
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+
+
+<div class="card p-3">
+
+<h4>
+Files
+</h4>
+
+<div class="table-container">
+
+<table
+class="table table-bordered table-striped">
+
+<thead>
+
+<tr>
+
+<th>Batch</th>
+<th>Filename</th>
+<th>Status</th>
+<th>Download</th>
+<th>Edit</th>
+<th>Accept</th>
+<th>Reject</th>
+
+</tr>
+
+</thead>
+
+<tbody id="fileTable">
+
+</tbody>
+
+</table>
+
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+
+
+<div id="editorModal">
+
+<div class="modal-box">
+
+<h3>
+Edit File
+</h3>
+
+<hr>
+
+<table
+id="csvTable"
+class="table table-bordered">
+
+</table>
+
+<label>
+Remark
+</label>
+
+<textarea
+id="remarkBox"
+class="form-control">
+
+</textarea>
+
+<br>
+
+<button
+class="btn btn-primary"
+onclick="saveEditedFile()">
+
+Save Changes
+
+</button>
+
+<button
+class="btn btn-secondary"
+onclick="closeEditor()">
+
+Close
+
+</button>
+
+</div>
+
+</div>
+
+<script>
+
+let currentFileId = null;
+let currentColumns = [];
+
+function getToken(){
+
+    return localStorage.getItem(
+        "access_token"
+    );
+}
+
+
+function showDashboard(){
+
+    document.getElementById(
+        "authSection"
+    ).style.display = "none";
+
+    document.getElementById(
+        "dashboardSection"
+    ).style.display = "block";
+
+    document.getElementById(
+        "loggedUser"
+    ).innerText =
+    localStorage.getItem(
+        "username"
+    );
+
+    loadFiles();
+}
+
+
+function logout(){
+
+    localStorage.removeItem(
+        "access_token"
+    );
+
+    localStorage.removeItem(
+        "username"
+    );
+
+    localStorage.removeItem(
+        "role"
+    );
+
+    location.reload();
+}
+
+
+
+async function loginUser(){
+
+    const username =
+    document.getElementById(
+        "loginUsername"
+    ).value;
+
+    const password =
+    document.getElementById(
+        "loginPassword"
+    ).value;
+
+    const response =
+    await fetch(
+        "/login",
+        {
+            method:"POST",
+
+            headers:{
+                "Content-Type":
+                "application/json"
+            },
+
+            body:JSON.stringify({
+
+                username:username,
+
+                password:password
+            })
+        }
+    );
+
+    const data =
+    await response.json();
+
+    if(data.access_token){
+
+        if(
+            data.role !==
+            "station2"
+        ){
+
+            alert(
+                "Please login using a Station2 account"
+            );
+
+            return;
+        }
+
+        localStorage.setItem(
+            "access_token",
+            data.access_token
+        );
+
+        localStorage.setItem(
+            "username",
+            data.username
+        );
+
+        localStorage.setItem(
+            "role",
+            data.role
+        );
+
+        showDashboard();
+    }
+
+    else{
+
+        document.getElementById(
+            "messageBox"
+        ).innerText =
+        data.detail;
+    }
+}
+
+
+
+async function loadFiles(){
+
+    const response =
+    await fetch(
+        "/files",
+        {
+            headers:{
+                Authorization:
+                "Bearer " +
+                getToken()
+            }
+        }
+    );
+
+    const files =
+    await response.json();
+
+    let html = "";
+
+    files.forEach(file=>{
+
+        html += `
+
+        <tr>
+
+        <td>
+        ${file.batch_no}
+        </td>
+
+        <td>
+        ${file.filename}
+        </td>
+
+        <td>
+        ${file.status}
+        </td>
+
+        <td>
+
+        <a
+        class="btn btn-sm btn-secondary"
+        href="/download/${file.id}">
+
+        Download
+
+        </a>
+
+        </td>
+
+        <td>
+
+        <button
+        class="btn btn-sm btn-primary"
+        onclick="
+        openEditor(${file.id})
+        ">
+
+        Edit
+
+        </button>
+
+        </td>
+
+        <td>
+
+        <button
+        class="btn btn-sm btn-success"
+        onclick="
+        acceptFile(${file.id})
+        ">
+
+        Accept
+
+        </button>
+
+        </td>
+
+        <td>
+
+        <button
+        class="btn btn-sm btn-danger"
+        onclick="
+        rejectFile(${file.id})
+        ">
+
+        Reject
+
+        </button>
+
+        </td>
+
+        </tr>
+        `;
+    });
+
+    document.getElementById(
+        "fileTable"
+    ).innerHTML =
+    html;
+}
+
+
+
+async function openEditor(id){
+
+    currentFileId = id;
+
+    const response =
+    await fetch(
+        "/file-data/" + id,
+        {
+            headers:{
+                Authorization:
+                "Bearer " +
+                getToken()
+            }
+        }
+    );
+
+    const rows =
+    await response.json();
+
+    if(rows.length === 0){
+
+        alert(
+            "No data found"
+        );
+
+        return;
+    }
+
+    currentColumns =
+    Object.keys(
+        rows[0]
+    );
+
+    let html =
+    "<thead><tr>";
+
+    currentColumns.forEach(col=>{
+
+        html +=
+        `<th>${col}</th>`;
+    });
+
+    html +=
+    "</tr></thead>";
+
+    html +=
+    "<tbody>";
+
+    rows.forEach(row=>{
+
+        html +=
+        "<tr>";
+
+        currentColumns.forEach(col=>{
+
+            html += `
+
+            <td>
+
+            <input
+            class="form-control"
+
+            value="${row[col]}">
+
+            </td>
+            `;
+        });
+
+        html +=
+        "</tr>";
+    });
+
+    html +=
+    "</tbody>";
+
+    document.getElementById(
+        "csvTable"
+    ).innerHTML =
+    html;
+
+    document.getElementById(
+        "editorModal"
+    ).style.display =
+    "block";
+}
+
+
+
+function closeEditor(){
+
+    document.getElementById(
+        "editorModal"
+    ).style.display =
+    "none";
+}
+
+
+
+async function saveEditedFile(){
+
+    const rows = [];
+
+    const trs =
+    document.querySelectorAll(
+        "#csvTable tbody tr"
+    );
+
+    trs.forEach(tr=>{
+
+        const row = {};
+
+        const inputs =
+        tr.querySelectorAll(
+            "input"
+        );
+
+        inputs.forEach(
+        (input,index)=>{
+
+            row[
+            currentColumns[index]
+            ] = input.value;
+        });
+
+        rows.push(row);
+    });
+
+    const remark =
+    document.getElementById(
+        "remarkBox"
+    ).value;
+
+    const response =
+    await fetch(
+
+        "/save-file/" +
+        currentFileId,
+
+        {
+            method:"POST",
+
+            headers:{
+
+                Authorization:
+                "Bearer " +
+                getToken(),
+
+                "Content-Type":
+                "application/json"
+            },
+
+            body:JSON.stringify({
+
+                rows:rows,
+
+                remark:remark
+            })
+        }
+    );
+
+    const data =
+    await response.json();
+
+    alert(
+        data.message
+    );
+
+    closeEditor();
+
+    loadFiles();
+}
+
+
+
+async function acceptFile(id){
+
+    const response =
+    await fetch(
+        "/accept/" + id,
+        {
+            method:"POST",
+
+            headers:{
+                Authorization:
+                "Bearer " +
+                getToken()
+            }
+        }
+    );
+
+    const data =
+    await response.json();
+
+    alert(
+        data.message
+    );
+
+    loadFiles();
+}
+
+
+
+async function rejectFile(id){
+
+    const response =
+    await fetch(
+        "/reject/" + id,
+        {
+            method:"POST",
+
+            headers:{
+                Authorization:
+                "Bearer " +
+                getToken()
+            }
+        }
+    );
+
+    const data =
+    await response.json();
+
+    alert(
+        data.message
+    );
+
+    loadFiles();
+}
+
+
+
+window.onload = function(){
+
+    const token =
+    localStorage.getItem(
+        "access_token"
+    );
+
+    const role =
+    localStorage.getItem(
+        "role"
+    );
+
+    if(
+        token &&
+        role === "station2"
+    ){
+
+        showDashboard();
+    }
+}
+
+</script>
+
+</body>
+</html>

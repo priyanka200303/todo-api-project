@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+
+<title>FileFlow - Station 1</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<link
+href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+rel="stylesheet">
+
+<style>
+
+body{
+    background:#f4f6f9;
+}
+
+.card{
+    border:none;
+    box-shadow:0 2px 10px rgba(0,0,0,0.1);
+}
+
+.status-pending{
+    background:orange;
+    color:white;
+}
+
+.status-modified{
+    background:purple;
+    color:white;
+}
+
+.status-accepted{
+    background:green;
+    color:white;
+}
+
+.status-rejected{
+    background:red;
+    color:white;
+}
+
+.table-container{
+    overflow-x:auto;
+}
+
+#dashboardSection{
+    display:none;
+}
+
+#changeModal{
+    display:none;
+
+    position:fixed;
+
+    top:0;
+    left:0;
+
+    width:100%;
+    height:100%;
+
+    background:rgba(0,0,0,0.5);
+
+    z-index:9999;
+}
+
+.modal-box{
+
+    background:white;
+
+    width:80%;
+
+    margin:40px auto;
+
+    padding:20px;
+
+    max-height:80%;
+
+    overflow:auto;
+
+    border-radius:10px;
+}
+
+.change-card{
+
+    border:1px solid #ddd;
+
+    border-radius:5px;
+
+    padding:10px;
+
+    margin-bottom:10px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container py-4">
+
+    <!-- LOGIN / REGISTER -->
+
+    <div
+    id="authSection"
+    class="card p-4">
+
+        <h2>
+            FileFlow Station 1
+        </h2>
+
+        <hr>
+
+        <div class="row">
+
+            <div class="col-md-12">
+
+                <h4>
+                    Login
+                </h4>
+
+                <input
+                class="form-control mb-2"
+                id="loginUsername"
+                placeholder="Username">
+
+                <input
+                class="form-control mb-2"
+                type="password"
+                id="loginPassword"
+                placeholder="Password">
+
+                <button
+                class="btn btn-success"
+                onclick="loginUser()">
+
+                Login
+
+                </button>
+
+            </div>
+
+        </div>
+
+        <div
+        id="messageBox"
+        class="mt-3 text-danger fw-bold">
+        </div>
+
+    </div>
+
+
+
+    <!-- DASHBOARD -->
+
+    <div id="dashboardSection">
+
+        <div class="card p-3 mb-3">
+
+            <div class="d-flex justify-content-between">
+
+                <div>
+
+                    <h2>
+                        Station 1 Dashboard
+                    </h2>
+
+                    <b>User:</b>
+
+                    <span id="loggedUser">
+                    </span>
+
+                </div>
+
+                <div>
+
+                    <button
+                    class="btn btn-danger"
+                    onclick="logout()">
+
+                    Logout
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+
+        <!-- UPLOAD -->
+
+        <div class="card p-3 mb-3">
+
+            <h4>
+                Upload File
+            </h4>
+
+            <input
+            type="file"
+            id="fileInput"
+            class="form-control mb-2">
+
+            <button
+            class="btn btn-primary"
+            onclick="uploadFile()">
+
+            Upload
+
+            </button>
+
+        </div>
+
+
+
+        <!-- FILE TABLE -->
+
+        <div class="card p-3">
+
+            <h4>
+                Uploaded Files
+            </h4>
+
+            <div class="table-container">
+
+                <table
+                class="table table-bordered table-striped">
+
+                    <thead>
+
+                    <tr>
+
+                        <th>Batch</th>
+
+                        <th>Filename</th>
+
+                        <th>Status</th>
+
+                        <th>Uploaded By</th>
+
+                        <th>Uploaded At</th>
+
+                        <th>Modified By</th>
+
+                        <th>Modified At</th>
+
+                        <th>Accepted By</th>
+
+                        <th>Accepted At</th>
+
+                        <th>Rejected By</th>
+
+                        <th>Rejected At</th>
+
+                        <th>Changes</th>
+
+                        <th>Original</th>
+
+                        <th>Modified</th>
+
+                    </tr>
+
+                    </thead>
+
+                    <tbody id="fileTable">
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+
+<!-- CHANGES MODAL -->
+
+<div id="changeModal">
+
+    <div class="modal-box">
+
+        <h3>
+            File Change History
+        </h3>
+
+        <hr>
+
+        <div id="changeContent">
+
+        </div>
+
+        <button
+        class="btn btn-secondary"
+        onclick="closeModal()">
+
+        Close
+
+        </button>
+
+    </div>
+
+</div>
+
+<script>
+
+function getToken(){
+
+    return localStorage.getItem(
+        "access_token"
+    );
+}
+
+
+function showDashboard(){
+
+    document.getElementById(
+        "authSection"
+    ).style.display = "none";
+
+    document.getElementById(
+        "dashboardSection"
+    ).style.display = "block";
+
+    document.getElementById(
+        "loggedUser"
+    ).innerText =
+    localStorage.getItem(
+        "username"
+    );
+
+    loadFiles();
+}
+
+
+function logout(){
+
+    localStorage.removeItem(
+        "access_token"
+    );
+
+    localStorage.removeItem(
+        "username"
+    );
+
+    localStorage.removeItem(
+        "role"
+    );
+
+    location.reload();
+}
+
+async function loginUser(){
+
+    const username =
+    document.getElementById(
+        "loginUsername"
+    ).value;
+
+    const password =
+    document.getElementById(
+        "loginPassword"
+    ).value;
+
+    const response =
+    await fetch(
+        "/login",
+        {
+            method:"POST",
+
+            headers:{
+                "Content-Type":
+                "application/json"
+            },
+
+            body:JSON.stringify({
+
+                username:username,
+
+                password:password
+            })
+        }
+    );
+
+    const data =
+    await response.json();
+
+    if(data.access_token){
+
+        if(
+            data.role !==
+            "station1"
+        ){
+
+            alert(
+                "Please login using a Station1 account"
+            );
+
+            return;
+        }
+
+        localStorage.setItem(
+            "access_token",
+            data.access_token
+        );
+
+        localStorage.setItem(
+            "username",
+            data.username
+        );
+
+        localStorage.setItem(
+            "role",
+            data.role
+        );
+
+        showDashboard();
+    }
+
+    else{
+
+        document.getElementById(
+            "messageBox"
+        ).innerText =
+        data.detail;
+    }
+}
+
+
+
+async function uploadFile(){
+
+    const file =
+    document.getElementById(
+        "fileInput"
+    ).files[0];
+
+    if(!file){
+
+        alert(
+            "Please select a file"
+        );
+
+        return;
+    }
+
+    const formData =
+    new FormData();
+
+    formData.append(
+        "file",
+        file
+    );
+    console.log(
+    "TOKEN:",
+    getToken()
+);
+
+console.log(
+    "ROLE:",
+    localStorage.getItem(
+        "role"
+    )
+);
+    const response =
+    await fetch(
+        "/upload",
+        {
+            method:"POST",
+
+            headers:{
+                Authorization:
+                "Bearer " +
+                getToken()
+            },
+
+            body:formData
+        }
+    );
+
+    const data =
+    await response.json();
+
+    alert(
+        data.message
+    );
+
+    loadFiles();
+}
+
+
+
+async function loadFiles(){
+
+    const response =
+    await fetch(
+        "/files",
+        {
+            headers:{
+                Authorization:
+                "Bearer " +
+                getToken()
+            }
+        }
+    );
+
+    const files =
+    await response.json();
+
+    let html = "";
+
+    files.forEach(file=>{
+
+        let statusClass = "";
+
+        if(
+            file.status ===
+            "pending"
+        ){
+
+            statusClass =
+            "status-pending";
+        }
+
+        else if(
+            file.status ===
+            "modified"
+        ){
+
+            statusClass =
+            "status-modified";
+        }
+
+        else if(
+            file.status ===
+            "accepted"
+        ){
+
+            statusClass =
+            "status-accepted";
+        }
+
+        else if(
+            file.status ===
+            "rejected"
+        ){
+
+            statusClass =
+            "status-rejected";
+        }
+
+        html += `
+
+        <tr>
+
+        <td>
+        ${file.batch_no || ""}
+        </td>
+
+        <td>
+        ${file.filename || ""}
+        </td>
+
+        <td>
+
+        <span
+        class="badge ${statusClass}">
+
+        ${file.status || ""}
+
+        </span>
+
+        </td>
+
+        <td>
+        ${file.uploaded_by || ""}
+        </td>
+
+        <td>
+        ${file.uploaded_at || ""}
+        </td>
+
+        <td>
+        ${file.modified_by || ""}
+        </td>
+
+        <td>
+        ${file.modified_at || ""}
+        </td>
+
+        <td>
+        ${file.accepted_by || ""}
+        </td>
+
+        <td>
+        ${file.accepted_at || ""}
+        </td>
+
+        <td>
+        ${file.rejected_by || ""}
+        </td>
+
+        <td>
+        ${file.rejected_at || ""}
+        </td>
+
+        <td>
+
+        <button
+        class="btn btn-sm btn-primary"
+        onclick="
+        viewChanges(${file.id})
+        ">
+
+        View
+
+        </button>
+
+        </td>
+
+        <td>
+
+        <a
+        class="btn btn-sm btn-secondary"
+        href="/download/${file.id}">
+
+        Download
+
+        </a>
+
+        </td>
+
+        <td>
+
+        ${
+        file.modified_filename
+
+        ?
+
+        `<a
+        class="btn btn-sm btn-success"
+        href="/download-modified/${file.id}">
+        Download
+        </a>`
+
+        :
+
+        "-"
+        }
+
+        </td>
+
+        </tr>
+        `;
+    });
+
+    document.getElementById(
+        "fileTable"
+    ).innerHTML =
+    html;
+}
+
+
+
+async function viewChanges(id){
+
+    const response =
+    await fetch(
+        "/changes/" + id,
+        {
+            headers:{
+                Authorization:
+                "Bearer " +
+                getToken()
+            }
+        }
+    );
+
+    const changes =
+    await response.json();
+
+    let html = "";
+
+    if(
+        changes.length === 0
+    ){
+
+        html =
+        "<p>No changes found</p>";
+    }
+
+    changes.forEach(change=>{
+
+        html += `
+
+        <div class="change-card">
+
+        <b>Location</b><br>
+        ${change.location}
+
+        <br><br>
+
+        <b>Old Value</b><br>
+        ${change.old_value}
+
+        <br><br>
+
+        <b>New Value</b><br>
+        ${change.new_value}
+
+        <br><br>
+
+        <b>Modified By</b><br>
+        ${change.modified_by}
+
+        <br><br>
+
+        <b>Modified At</b><br>
+        ${change.modified_at}
+
+        <br><br>
+
+        <b>Remark</b><br>
+        ${change.remark}
+
+        </div>
+        `;
+    });
+
+    document.getElementById(
+        "changeContent"
+    ).innerHTML =
+    html;
+
+    document.getElementById(
+        "changeModal"
+    ).style.display =
+    "block";
+}
+
+
+
+function closeModal(){
+
+    document.getElementById(
+        "changeModal"
+    ).style.display =
+    "none";
+}
+
+
+
+window.onload = function(){
+
+    const token =
+    localStorage.getItem(
+        "access_token"
+    );
+
+    const role =
+    localStorage.getItem(
+        "role"
+    );
+
+    if(
+        token &&
+        role === "station1"
+    ){
+
+        showDashboard();
+    }
+}
+
+</script>
+
+</body>
+</html>
